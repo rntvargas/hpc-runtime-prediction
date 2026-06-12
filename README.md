@@ -2,7 +2,7 @@
 
 **Machine Learning-Based Runtime Prediction and Energy Optimization for HPC Job Scheduling Using the NREL Eagle Supercomputer Dataset**
 
-Renato Quispe Vargas, Briggitte Jhosselyn Vilca Chambilla, Fred Torres Cruz  
+Renato Quispe Vargas, Dina Maribel Yana Yucra, Richar Andre Vilca Solorzano, Fred Torres Cruz, Vladimiro Ibañez Quispe  
 Universidad Nacional del Altiplano, Puno, Perú
 
 ## Overview
