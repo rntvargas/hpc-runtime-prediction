@@ -16,6 +16,11 @@ Mejoras sobre v1:
 """
 
 import os, sys, time, warnings
+if hasattr(sys.stdout, 'reconfigure'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -29,10 +34,16 @@ from sklearn.preprocessing import MinMaxScaler, LabelEncoder
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 warnings.filterwarnings('ignore')
-plt.style.use('seaborn-v0_8-whitegrid')
+try:
+    plt.style.use('seaborn-v0_8-whitegrid')
+except Exception:
+    try:
+        plt.style.use('seaborn-whitegrid')
+    except Exception:
+        plt.style.use('default')
 
 # ============================================================================
-PARQUET_FILE = "eagle_data.parquet"
+PARQUET_FILE = sys.argv[1] if len(sys.argv) > 1 else "eagle_data.parquet"
 RESULTS_DIR = "results_v2"
 RANDOM_STATE = 42
 TEST_SIZE = 0.2
@@ -49,6 +60,13 @@ def load_and_clean(filepath):
     print("=" * 70)
     print("PASO 1: CARGA Y LIMPIEZA")
     print("=" * 70)
+
+    if not os.path.exists(filepath):
+        print(f"\n[ERROR] Parquet file '{filepath}' not found!")
+        print("Please download the NREL Eagle Jobs dataset (eagle_data.parquet) from:")
+        print("  https://data.openei.org/submissions/5860")
+        print("and place it in the project root directory.\n")
+        sys.exit(1)
 
     df = pd.read_parquet(filepath)
     print(f"  Cargado: {len(df):,} jobs")
@@ -106,7 +124,7 @@ def engineer_features(df):
         df['month'] = df['submit_time'].dt.month
         df['is_weekend'] = (df['day_of_week'] >= 5).astype(int)
         df['is_night'] = ((df['hour'] >= 22) | (df['hour'] <= 6)).astype(int)
-        print("  ✓ Features temporales: hour, day_of_week, month, is_weekend, is_night")
+        print("  [OK] Features temporales: hour, day_of_week, month, is_weekend, is_night")
 
     # --- Features de usuario (historical encoding) ---
     # Para evitar data leakage, usamos estadísticas del training set después del split
@@ -115,12 +133,12 @@ def engineer_features(df):
         user_counts = df['user'].value_counts()
         df['user_job_count'] = df['user'].map(user_counts)
         df['log_user_job_count'] = np.log1p(df['user_job_count'])
-        print(f"  ✓ User features: {df['user'].nunique():,} usuarios únicos")
+        print(f"  [OK] User features: {df['user'].nunique():,} usuarios únicos")
 
     # --- QoS encoding ---
     if 'qos' in df.columns:
         qos_counts = df['qos'].value_counts()
-        print(f"  ✓ QoS values: {dict(qos_counts.head(5))}")
+        print(f"  [OK] QoS values: {dict(qos_counts.head(5))}")
 
     # --- Muestreo ---
     if SAMPLE_SIZE and len(df) > SAMPLE_SIZE:
@@ -178,7 +196,7 @@ def prepare_ml_data(df):
                 test_df[col] = test_df[col].fillna(fill_val)
                 train_df[col] = train_df[col].fillna(fill_val)
 
-        print(f"  ✓ User history features añadidas (leak-safe)")
+        print(f"  [OK] User history features añadidas (leak-safe)")
         n_new_users = test_df['user_median_runtime'].isna().sum()
         print(f"    Usuarios nuevos en test (fallback a global): {n_new_users}")
 
@@ -407,7 +425,7 @@ def train_models(X_train, X_test, y_train, y_test, y_train_log, y_test_log, feat
         [(n, r['R2']) for n, r in results.items() if n not in ['Mean Predictor', 'User Estimate']],
         key=lambda x: x[1]
     )[0]
-    print(f"\n  ★ Mejor modelo: {best_name}")
+    print(f"\n  [BEST] Mejor modelo: {best_name}")
     base_mae = results['Mean Predictor']['MAE']
     best_mae = results[best_name]['MAE']
     print(f"    Mejora vs Mean: {(1-best_mae/base_mae)*100:.1f}%")
@@ -459,7 +477,7 @@ def prediction_figures(y_test, results, best_name):
     plt.tight_layout()
     plt.savefig(f"{RESULTS_DIR}/fig1_actual_vs_predicted.png", dpi=300, bbox_inches='tight')
     plt.close()
-    print("  ✓ fig1_actual_vs_predicted.png")
+    print("  [OK] fig1_actual_vs_predicted.png")
 
 
 # ============================================================================
@@ -514,7 +532,7 @@ def feature_importance(results, feature_names, best_name):
     plt.tight_layout()
     plt.savefig(f"{RESULTS_DIR}/fig2_feature_importances.png", dpi=300, bbox_inches='tight')
     plt.close()
-    print("  ✓ fig2_feature_importances.png")
+    print("  [OK] fig2_feature_importances.png")
 
     pd.DataFrame({'Feature': names, 'Importance': values}).to_csv(
         f"{RESULTS_DIR}/feature_importances.csv", index=False)
@@ -651,12 +669,12 @@ def energy_optimization(y_test, best_preds, X_test, feature_names, scaler, num_f
     safe_margins = [m for m in margin_results if m['exceeded_pct'] < 5]
     if safe_margins:
         best_margin = safe_margins[0]  # Menor margin que es seguro
-        print(f"\n  ★ Mejor margin seguro (<5% exceeded): {best_margin['margin']:.0%}")
+        print(f"\n  [BEST] Mejor margin seguro (<5% exceeded): {best_margin['margin']:.0%}")
         print(f"    Ahorro: {best_margin['savings_pct']:.1f}%, "
               f"Exceeded: {best_margin['exceeded_pct']:.1f}%")
     else:
         best_margin = margin_results[-1]
-        print(f"\n  ⚠ Ningún margin logra <5% exceeded. Usando {best_margin['margin']:.0%}")
+        print(f"\n  [WARN] Ningún margin logra <5% exceeded. Usando {best_margin['margin']:.0%}")
 
     # Figura 3 con el margin seleccionado
     margin = best_margin['margin']
@@ -685,7 +703,7 @@ def energy_optimization(y_test, best_preds, X_test, feature_names, scaler, num_f
     plt.tight_layout()
     plt.savefig(f"{RESULTS_DIR}/fig3_energy_savings.png", dpi=300, bbox_inches='tight')
     plt.close()
-    print("  ✓ fig3_energy_savings.png")
+    print("  [OK] fig3_energy_savings.png")
 
     return best_margin
 
@@ -741,7 +759,7 @@ def error_analysis(y_test, results, best_name):
     plt.tight_layout()
     plt.savefig(f"{RESULTS_DIR}/fig4_error_analysis.png", dpi=300, bbox_inches='tight')
     plt.close()
-    print("  ✓ fig4_error_analysis.png")
+    print("  [OK] fig4_error_analysis.png")
 
 
 # ============================================================================
@@ -815,7 +833,7 @@ def main():
     print(f"  Energy savings ({energy['margin']:.0%} margin): {energy['savings_pct']:.1f}%")
     print(f"  Jobs exceeded: {energy['exceeded_pct']:.1f}%")
 
-    print(f"\n  ✓ Resultados en '{RESULTS_DIR}/'")
+    print(f"\n  [OK] Resultados en '{RESULTS_DIR}/'")
     for f in sorted(os.listdir(RESULTS_DIR)):
         print(f"    {f}")
 

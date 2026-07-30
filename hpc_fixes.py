@@ -12,9 +12,17 @@ from sklearn.preprocessing import MinMaxScaler
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 warnings.filterwarnings('ignore')
+import sys
+if hasattr(sys.stdout, 'reconfigure'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
 RANDOM_STATE = 42
 RESULTS_DIR = "results_v3"
 os.makedirs(RESULTS_DIR, exist_ok=True)
+
+PARQUET_FILE = sys.argv[1] if len(sys.argv) > 1 else "eagle_data.parquet"
 
 # ============================================================
 # 1. OVERESTIMATION REAL (incluyendo TIMEOUT)
@@ -23,7 +31,14 @@ print("=" * 60)
 print("FIX 1: OVERESTIMATION REAL")
 print("=" * 60)
 
-df_full = pd.read_parquet("eagle_data.parquet")
+if not os.path.exists(PARQUET_FILE):
+    print(f"\n[ERROR] Parquet file '{PARQUET_FILE}' not found!")
+    print("Please download the NREL Eagle Jobs dataset (eagle_data.parquet) from:")
+    print("  https://data.openei.org/submissions/5860")
+    print("and place it in the project root directory.\n")
+    sys.exit(1)
+
+df_full = pd.read_parquet(PARQUET_FILE)
 states = df_full['state'].value_counts()
 print(f"\nEstados de TODOS los jobs:")
 for s, c in states.items():
@@ -301,7 +316,7 @@ for label, mask in [('Novice (<100 jobs)', user_exp < 100),
 
 # ============================================================
 print("\n" + "=" * 60)
-print("✓ TODOS LOS FIXES COMPLETOS")
+print("[OK] TODOS LOS FIXES COMPLETOS")
 print(f"  Resultados en '{RESULTS_DIR}/'")
 print("=" * 60)
 for f in sorted(os.listdir(RESULTS_DIR)):

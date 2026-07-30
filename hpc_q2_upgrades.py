@@ -19,9 +19,25 @@ from sklearn.preprocessing import MinMaxScaler, StandardScaler
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 warnings.filterwarnings('ignore')
+import sys
+if hasattr(sys.stdout, 'reconfigure'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
+try:
+    plt.style.use('seaborn-v0_8-whitegrid')
+except Exception:
+    try:
+        plt.style.use('seaborn-whitegrid')
+    except Exception:
+        plt.style.use('default')
+
 RANDOM_STATE = 42
 RESULTS = "results_q2"
 os.makedirs(RESULTS, exist_ok=True)
+
+PARQUET_FILE = sys.argv[1] if len(sys.argv) > 1 else "eagle_data.parquet"
 
 # ============================================================
 # LOAD & PREP (same as before)
@@ -30,7 +46,14 @@ print("=" * 60)
 print("CARGANDO Y PREPARANDO DATOS")
 print("=" * 60)
 
-df = pd.read_parquet("eagle_data.parquet")
+if not os.path.exists(PARQUET_FILE):
+    print(f"\n[ERROR] Parquet file '{PARQUET_FILE}' not found!")
+    print("Please download the NREL Eagle Jobs dataset (eagle_data.parquet) from:")
+    print("  https://data.openei.org/submissions/5860")
+    print("and place it in the project root directory.\n")
+    sys.exit(1)
+
+df = pd.read_parquet(PARQUET_FILE)
 df = df[df['state'] == 'COMPLETED'].copy()
 df = df.rename(columns={'wallclock_req': 'time_limit', 'run_time': 'runtime_real',
                          'processors_req': 'ntasks', 'nodes_req': 'nodes',
@@ -41,7 +64,7 @@ df = df.dropna(subset=['time_limit', 'runtime_real', 'ntasks', 'nodes', 'submit_
 df = df[(df['runtime_real'] > 0) & (df['time_limit'] > 0)]
 df = df[df['runtime_real'] <= df['time_limit'] * 1.01]
 print(f"  Dataset limpio: {len(df):,} jobs")
-print(f"  Rango temporal: {df['submit_time'].min()} → {df['submit_time'].max()}")
+print(f"  Rango temporal: {df['submit_time'].min()} -> {df['submit_time'].max()}")
 
 # Feature engineering
 df['procs_per_node'] = np.where(df['nodes'] > 0, df['ntasks'] / df['nodes'], df['ntasks'])
@@ -377,7 +400,7 @@ ax.legend(lines1+lines2, labels1+labels2, loc='upper right', fontsize=10)
 plt.tight_layout()
 plt.savefig(f"{RESULTS}/fig_temporal_models.png", dpi=300, bbox_inches='tight')
 plt.close()
-print("  ✓ fig_temporal_models.png")
+print("  [OK] fig_temporal_models.png")
 
 # Figure: Random vs Temporal comparison
 fig, axes = plt.subplots(1, 2, figsize=(10, 4.5))
@@ -401,11 +424,11 @@ plt.suptitle('Random Forest Performance: Split Strategy Comparison', fontsize=13
 plt.tight_layout()
 plt.savefig(f"{RESULTS}/fig_split_comparison.png", dpi=300, bbox_inches='tight')
 plt.close()
-print("  ✓ fig_split_comparison.png")
+print("  [OK] fig_split_comparison.png")
 
 # ============================================================
 print("\n" + "=" * 60)
-print("✓ TODOS LOS EXPERIMENTOS Q2 COMPLETOS")
+print("[OK] TODOS LOS EXPERIMENTOS Q2 COMPLETOS")
 print(f"  Resultados en '{RESULTS}/'")
 print("=" * 60)
 for f in sorted(os.listdir(RESULTS)):
