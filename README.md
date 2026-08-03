@@ -1,128 +1,165 @@
-<div align="center">
+# Runtime Prediction and Energy Optimization for HPC Job Scheduling
 
-# ⚡ Machine Learning-Based Runtime Prediction and Energy Optimization for HPC Job Scheduling
+Reproducible code and experiments for a machine-learning study of job runtime
+prediction and energy over-reservation on the NREL Eagle supercomputer, evaluated
+under both random and temporally realistic validation.
 
-### *Using the NREL Eagle Supercomputer Dataset*
+[![Journal](https://img.shields.io/badge/Informatica-accepted-2E7D32?style=flat-square)](https://www.informatica.si/)
+[![Dataset](https://img.shields.io/badge/Dataset-NREL_Eagle-00A86B?style=flat-square)](https://data.openei.org/submissions/5860)
+[![License: MIT](https://img.shields.io/badge/License-MIT-15803d?style=flat-square)](LICENSE)
+[![Python 3.11](https://img.shields.io/badge/Python-3.11-3776ab?style=flat-square)](https://www.python.org/)
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-≥1.3-F7931E?style=flat-square)](https://scikit-learn.org/)
 
-[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.3%2B-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
-[![Dataset](https://img.shields.io/badge/Dataset-NREL_Eagle-00A86B?style=for-the-badge&logo=open-access&logoColor=white)](https://data.openei.org/submissions/5860)
-[![Journal](https://img.shields.io/badge/Journal-Informatica_(Scopus)-blue?style=for-the-badge)](https://doi.org/10.31449/inf.vXXiXX.XXXX)
-[![License](https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge)](LICENSE)
+**Accepted for publication in** *Informatica* (Slovenia), Scopus / ESCI indexed.
+The DOI will be added here once the article is released. This repository holds the
+code; the manuscript is distributed by the journal and is not mirrored here.
 
----
+* * *
 
-**Renato Quispe-Vargas**<sup>1</sup>, **Dina Maribel Yana-Yucra**<sup>1</sup>, **Richar Andre Vilca-Solorzano**<sup>1</sup>,  
-**Vladimiro Ibáñez-Quispe**<sup>1</sup>, **Fred Torres-Cruz**<sup>1</sup>  
+## Overview
 
-<sup>1</sup> *Universidad Nacional del Altiplano, Puno, Perú*  
-*Published in **Informatica** (Scopus / ESCI Indexed)*
+Supercomputer schedulers reserve resources for the wall-clock time a user *requests*,
+not the time a job actually *needs*. Users overestimate systematically, and the gap is
+paid in idle, reserved processor-hours.
 
-</div>
+Across **7.3 million completed jobs** from the NREL Eagle system, median time-limit
+utilization is **6.7%**: a median job runs **10.6 minutes** against a **4-hour** request.
+This study asks whether machine learning can predict actual runtime well enough to
+reclaim that waste — and, critically, whether the answer survives an evaluation protocol
+that respects the arrow of time.
 
----
+It does not survive it intact, and that is the main finding.
 
-## 📌 Executive Summary
+![Model performance under random versus temporal validation splits](figures/fig_split_comparison.png)
 
-Modern supercomputers waste enormous amounts of energy because users chronically overestimate job runtimes. Analyzing **7.3 million completed jobs** from the **NREL Eagle supercomputer**, we reveal that median time-limit utilization is just **6.7%** (median execution of 10.6 minutes vs. 4-hour requests). 
+*The same models under random splits (left) and temporal splits (right). Random splits
+overstate performance by leaking future user behaviour into training.*
 
-This repository provides the official implementation of our machine learning pipeline, feature engineering framework, multi-margin energy optimization, and evaluation of concept drift under temporal splits.
+* * *
 
-<div align="center">
-  <img src="figures/fig_split_comparison.png" alt="Concept Drift Degradation" width="750"/>
-</div>
+## Key findings
 
----
+**1. Concept drift invalidates static evaluation.** Under a standard random split,
+Random Forest reaches R² = 0.602 (MAE = 0.99 h). Under a temporal split — train on
+jobs before 2022, test on 2022 onward — the same family of models falls to
+R² = 0.172–0.233. That is a drop of roughly 71%. Any reported accuracy that does not
+state its split protocol is not comparable.
 
-## 🔥 Key Contributions & Discoveries
+**2. HistGradientBoosting is the most drift-resilient model.** It generalizes best
+under temporal validation (R² = 0.233, MAE = 2.39 h), ahead of Random Forest, standard
+Gradient Boosting and an MLP.
 
-> [!IMPORTANT]
-> 1. **Concept Drift Invalidates Static Evaluation (71% Drop)**: Under standard random splits, Random Forest reaches $R^2 = 0.602$ ($MAE = 0.99\text{h}$). Under realistic temporal splits (Train $<2022$, Test $\ge 2022$), performance drops to $R^2 = 0.172\text{--}0.233$. Evaluation method matters fundamentally!
-> 
-> 2. **HistGradientBoosting Resiliency**: Sklearn's `HistGradientBoosting` demonstrates superior generalization under temporal drift ($R^2 = 0.233, MAE = 2.39\text{h}$), outperforming Random Forest, standard Gradient Boosting, and MLP Neural Networks.
-> 
-> 3. **User Behavior Dominates Feature Importance**: User historical submission habits (median runtime, utilization history) outweigh requested wall-clock limits and raw hardware resource parameters ($\Delta R^2 = -0.078$).
-> 
-> 4. **64.8% Massive Energy Savings**: Even under extreme temporal drift, a conservative **200% safety margin** eliminates **64.8% of over-reserved processor-hours** while affecting only 6.7% of jobs.
+**3. User behaviour dominates the feature set.** Historical submission habits — a user's
+median runtime and past utilization — outweigh the requested wall-clock limit and the raw
+hardware parameters of the job (ΔR² = −0.078 when removed).
 
----
+**4. Energy savings survive the drift.** Even with degraded predictive accuracy, a
+conservative 200% safety margin over predicted runtime eliminates **64.8%** of
+over-reserved processor-hours while affecting only **6.7%** of jobs.
 
-## 💡 Experimental Figures & Highlights
+The practical reading of 2 and 4 together: the model does not need to be accurate to be
+useful, because the baseline it replaces — the user's own estimate — is far worse.
 
-| Performance Evaluation | Feature Importances |
-|:----------------------:|:-------------------:|
-| <img src="figures/fig1_actual_vs_predicted.png" width="400"/> | <img src="figures/fig2_feature_importances.png" width="400"/> |
-| *Actual vs Predicted Runtimes* | *Top Engineered Features* |
+* * *
 
-| Energy Optimization | Error Range Distribution |
-|:-------------------:|:------------------------:|
-| <img src="figures/fig3_energy_savings.png" width="400"/> | <img src="figures/fig4_error_analysis.png" width="400"/> |
-| *Energy Savings (200% Safety Margin)* | *Errors Segmented by Job Duration* |
+## Results
 
----
+### Random split (N = 300,000)
 
-## 📊 Performance Comparison Tables
+| Model | MAE (h) | RMSE (h) | R² | Notes |
+|---|---|---|---|---|
+| Mean predictor | 2.38 | 6.68 | 0.000 | Baseline |
+| User-median baseline | 1.53 | 6.04 | 0.043 | Pure user-history memorization |
+| User estimate (scaled) | 1.65 | 6.04 | 0.184 | User time limit, rescaled |
+| Gradient Boosting | 1.19 | 4.43 | 0.562 | |
+| **Random Forest** | **0.99** | **4.22** | **0.602** | Best under random split |
 
-### 1. Random Split Evaluation ($N = 300,000$)
+### Temporal split (train < 2022, test ≥ 2022)
 
-| Model | MAE (hrs) | RMSE (hrs) | $R^2$ | Notes |
-|:---|:---:|:---:|:---:|:---|
-| **Mean Predictor** | 2.38 | 6.68 | 0.000 | Baseline |
-| **User-Median Baseline** | 1.53 | 6.04 | 0.043 | Pure user history memorization |
-| **User Estimate (scaled)** | 1.65 | 6.04 | 0.184 | User time-limit adjusted |
-| **Gradient Boosting** | 1.19 | 4.43 | 0.562 | Original target |
-| 🏆 **Random Forest (Original)** | **0.99** | **4.22** | **0.602** | **Best random split model** |
+| Model | MAE (h) | RMSE (h) | R² | 95% CI (R²) |
+|---|---|---|---|---|
+| Mean predictor | 2.51 | 6.69 | 0.000 | — |
+| MLP neural network | 2.55 | 6.29 | 0.114 | [0.095, 0.134] |
+| Gradient Boosting | 2.44 | 6.28 | 0.118 | [0.098, 0.138] |
+| Random Forest | 2.42 | 6.08 | 0.172 | [0.150, 0.194] |
+| **HistGradientBoosting** | **2.39** | **5.85** | **0.233** | **[0.193, 0.271]** |
 
-### 2. Temporal Split Evaluation (Train $<2022$, Test $\ge 2022$)
+Confidence intervals are bootstrap estimates.
 
-| Model | MAE (hrs) | RMSE (hrs) | $R^2$ | $95\%$ CI ($R^2$) |
-|:---|:---:|:---:|:---:|:---:|
-| **Mean Predictor** | 2.51 | 6.69 | 0.000 | — |
-| **MLP Neural Network** | 2.55 | 6.29 | 0.114 | $[0.095, 0.134]$ |
-| **Gradient Boosting** | 2.44 | 6.28 | 0.118 | $[0.098, 0.138]$ |
-| **Random Forest** | 2.42 | 6.08 | 0.172 | $[0.150, 0.194]$ |
-| 🏆 **HistGradientBoosting** | **2.39** | **5.85** | **0.233** | **$[0.193, 0.271]$** |
+![Model comparison under the temporal split](figures/fig_temporal_models.png)
 
-### 3. Multi-Margin Energy Savings Analysis
+*Model comparison under the temporal split, the protocol that reflects deployment.*
 
-| Safety Margin | Over-Reserved Reduction ($\Delta E\%$) | Jobs Exceeded (%) | Mean Shortfall (min) |
-|:---:|:---:|:---:|:---:|
-| **105%** | 80.0% | 29.6% | 95 |
-| **110%** | 79.1% | 25.8% | 102 |
-| **120%** | 77.3% | 20.9% | 111 |
-| **150%** | 72.2% | 12.2% | 134 |
-| 🛡️ **200% (Recommended)** | **64.8%** | **6.7%** | **147** |
+### Energy savings by safety margin
 
----
+The scheduler is given `predicted_runtime × margin` instead of the user's request.
+A larger margin wastes more reserved time but fails fewer jobs.
 
-## 🛠️ Repository Structure
+| Safety margin | Over-reservation reduction | Jobs exceeding the reservation | Mean shortfall |
+|---|---|---|---|
+| 105% | 80.0% | 29.6% | 95 min |
+| 110% | 79.1% | 25.8% | 102 min |
+| 120% | 77.3% | 20.9% | 111 min |
+| 150% | 72.2% | 12.2% | 134 min |
+| **200%** (recommended) | **64.8%** | **6.7%** | **147 min** |
 
-```text
-.
-├── figures/                        # Generated plots for paper visualization
-│   ├── fig1_actual_vs_predicted.png
-│   ├── fig2_feature_importances.png
-│   ├── fig3_energy_savings.png
-│   ├── fig4_error_analysis.png
-│   ├── fig_split_comparison.png
-│   └── fig_temporal_models.png
-├── run_all.py                      # 🚀 Master runner: executes all 4 scripts sequentially
-├── hpc_eagle_v2.py                 # Script 1: Main ML pipeline & energy optimization
-├── hpc_fixes.py                    # Script 2: 5-fold CV & feature ablation study
-├── hpc_q2_upgrades.py              # Script 3: Temporal split, HistGB, MLP & Bootstrap CIs
-├── hpc_reviewer_experiments.py    # Script 4: User-median baseline & temporal ablation
-├── requirements.txt                # Python environment requirements
-├── LICENSE                         # MIT License
-└── README.md                       # Repository documentation
+200% is recommended as the operating point: it gives up 15 percentage points of savings
+relative to the most aggressive margin in exchange for cutting the job-failure rate from
+29.6% to 6.7%.
+
+| Predicted vs. actual runtime | Feature importances |
+|---|---|
+| ![Actual versus predicted runtimes](figures/fig1_actual_vs_predicted.png) | ![Top engineered features](figures/fig2_feature_importances.png) |
+
+| Energy savings at a 200% margin | Error by job duration |
+|---|---|
+| ![Energy savings](figures/fig3_energy_savings.png) | ![Error analysis](figures/fig4_error_analysis.png) |
+
+* * *
+
+## Validation design
+
+```
+        jobs before 2022                jobs from 2022 onward
+ |--------------------------------|-----------------------------|
+              TRAIN                            TEST
 ```
 
----
+No job from the test period, and no feature derived from it, reaches training. User-history
+features are computed from past jobs only, so a user's future behaviour cannot leak backward
+into their own training rows.
 
-## 🚀 Quick Start Guide
+The random-split results are reported alongside the temporal ones deliberately: the contrast
+between them is the finding, not an artefact to be hidden.
 
-### 1. Installation
+* * *
 
-Clone the repository and install the dependencies:
+## Repository structure
+
+```text
+figures/                        Figures reproduced in the article
+  fig1_actual_vs_predicted.png
+  fig2_feature_importances.png
+  fig3_energy_savings.png
+  fig4_error_analysis.png
+  fig_split_comparison.png
+  fig_temporal_models.png
+run_all.py                      Runs the four scripts below in order
+hpc_eagle_v2.py                 Main pipeline: feature engineering, random-split
+                                models, multi-margin energy optimization
+hpc_fixes.py                    5-fold cross-validation and feature ablation
+hpc_q2_upgrades.py              Temporal split, HistGradientBoosting, MLP,
+                                bootstrap confidence intervals
+hpc_reviewer_experiments.py     User-median baseline and temporal ablation
+requirements.txt                Python dependencies
+LICENSE                         MIT
+```
+
+* * *
+
+## Reproducing the study
+
+### 1. Install
 
 ```bash
 git clone https://github.com/rntvargas/hpc-runtime-prediction.git
@@ -130,55 +167,111 @@ cd hpc-runtime-prediction
 pip install -r requirements.txt
 ```
 
-### 2. Dataset Setup
+### 2. Get the data
 
-Download the **NREL Eagle Jobs Dataset** (241 MB Parquet format):
-* 🔗 **Open Energy Data Initiative (OEDI)**: [https://data.openei.org/submissions/5860](https://data.openei.org/submissions/5860)
+The NREL Eagle jobs dataset (241 MB, Parquet) is not versioned here. Download it from the
+Open Energy Data Initiative and place it in the project root as `eagle_data.parquet`:
 
-Place the downloaded file as `eagle_data.parquet` in the project root directory.
+<https://data.openei.org/submissions/5860>
 
-### 3. Run Experiments
+### 3. Run
 
-**Option A: Run Complete Suite (Recommended)**
 ```bash
-python run_all.py
+python run_all.py                        # all four scripts, in order
+python run_all.py /path/to/data.parquet  # or point at the file explicitly
 ```
 
-**Option B: Run Scripts Individually**
+To run a single stage:
+
 ```bash
-# 1. Main Pipeline & Energy Optimization
-python hpc_eagle_v2.py
-
-# 2. 5-Fold Cross-Validation & Ablation
-python hpc_fixes.py
-
-# 3. Temporal Split & Model Comparison (HistGB, MLP, RF)
-python hpc_q2_upgrades.py
-
-# 4. Baseline Comparison & Revision Experiments
-python hpc_reviewer_experiments.py
+python hpc_eagle_v2.py              # main pipeline and energy optimization
+python hpc_fixes.py                 # 5-fold CV and ablation
+python hpc_q2_upgrades.py           # temporal split and model comparison
+python hpc_reviewer_experiments.py  # baselines and revision experiments
 ```
 
----
+Results are written to four directories, one per stage:
 
-## 📜 Citation
+| Directory | Contents |
+|---|---|
+| `results_v2/` | Random-split tables and Figures 1–4 |
+| `results_v3/` | 5-fold cross-validation and Random Forest ablation |
+| `results_q2/` | Temporal split, HistGradientBoosting, MLP, bootstrap CIs |
+| `results_revision/` | User-median baseline and temporal ablation |
 
-If you use this code or dataset analysis in your research, please cite our paper:
+* * *
+
+## Data
+
+| Property | Value |
+|---|---|
+| Source | NREL Eagle supercomputer job logs |
+| Distribution | Open Energy Data Initiative — [submission 5860](https://data.openei.org/submissions/5860) |
+| Format | Parquet, 241 MB |
+| Completed jobs analysed | 7,300,000 |
+| Sample used for the random split | 300,000 |
+| Temporal split boundary | 1 January 2022 |
+| Median time-limit utilization | 6.7% |
+| Median runtime | 10.6 minutes |
+| Median requested wall-clock limit | 4 hours |
+
+The dataset is publicly available; it is not redistributed in this repository.
+
+* * *
+
+## Authors
+
+Universidad Nacional del Altiplano de Puno, Peru.
+
+Listed in the order of the accepted article.
+
+| Author | ORCID |
+|---|---|
+| Renato Quispe-Vargas | — |
+| Dina Maribel Yana-Yucra | [0009-0003-6218-2735](https://orcid.org/0009-0003-6218-2735) |
+| Richar Andre Vilca-Solorzano | [0009-0003-2385-5263](https://orcid.org/0009-0003-2385-5263) |
+| Vladimiro Ibáñez-Quispe | [0000-0002-0277-4945](https://orcid.org/0000-0002-0277-4945) |
+| Fred Torres-Cruz | [0000-0003-0834-6834](https://orcid.org/0000-0003-0834-6834) |
+
+* * *
+
+## Citation
 
 ```bibtex
 @article{quispe2026hpc,
-  title={Machine Learning-Based Runtime Prediction and Energy Optimization 
-         for HPC Job Scheduling Using the NREL Eagle Supercomputer Dataset},
-  author={Quispe-Vargas, Renato and Yana-Yucra, Dina Maribel and 
-          Vilca-Solorzano, Richar Andre and Ib{\'a}{\~n}ez-Quispe, Vladimiro 
-          and Torres-Cruz, Fred},
-  journal={Informatica},
-  year={2026}
+  title   = {Machine Learning-Based Runtime Prediction and Energy Optimization
+             for HPC Job Scheduling Using the NREL Eagle Supercomputer Dataset},
+  author  = {Quispe-Vargas, Renato and
+             Yana-Yucra, Dina Maribel and
+             Vilca-Solorzano, Richar Andre and
+             Ib{\'a}{\~n}ez-Quispe, Vladimiro and
+             Torres-Cruz, Fred},
+  journal = {Informatica},
+  year    = {2026}
 }
 ```
 
----
+The DOI will be added to this entry once the article is released.
 
-## 📄 License
+* * *
 
-Distributed under the **MIT License**. See `LICENSE` for more information.
+## Limitations
+
+- Results are specific to NREL Eagle. Runtime distributions and user populations differ
+  across HPC centres, so the models require retraining before use elsewhere.
+- Under temporal validation the best model explains 23.3% of runtime variance. This is
+  enough to beat the user-estimate baseline and to reclaim reserved time, but it is not
+  accurate per-job prediction and should not be presented as such.
+- The energy analysis measures reduction in *over-reserved processor-hours*, a scheduling
+  quantity. It is not a direct measurement of energy consumed at the wall.
+- The 200% margin still leaves 6.7% of jobs exceeding their reservation. In production
+  this requires a policy for what happens to those jobs.
+- The temporal split uses a single cutoff at 2022; a rolling-origin evaluation would
+  characterize drift more thoroughly.
+
+* * *
+
+## License
+
+Code and documentation: MIT, see [LICENSE](LICENSE).
+The NREL Eagle dataset is distributed by the Open Energy Data Initiative under its own terms.
