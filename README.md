@@ -4,15 +4,16 @@ Reproducible code and experiments for a machine-learning study of job runtime
 prediction and energy over-reservation on the NREL Eagle supercomputer, evaluated
 under both random and temporally realistic validation.
 
-[![Journal](https://img.shields.io/badge/Informatica-accepted-2E7D32?style=flat-square)](https://www.informatica.si/)
+[![Journal](https://img.shields.io/badge/Informatica-published-1565C0?style=flat-square)](https://doi.org/10.31449/inf.v50i15.15344)
 [![Dataset](https://img.shields.io/badge/Dataset-NREL_Eagle-00A86B?style=flat-square)](https://data.openei.org/submissions/5860)
 [![License: MIT](https://img.shields.io/badge/License-MIT-15803d?style=flat-square)](LICENSE)
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-3776ab?style=flat-square)](https://www.python.org/)
 [![scikit-learn](https://img.shields.io/badge/scikit--learn-≥1.3-F7931E?style=flat-square)](https://scikit-learn.org/)
 
-**Accepted for publication in** *Informatica* (Slovenia), Scopus / ESCI indexed.
-The DOI will be added here once the article is released. This repository holds the
-code; the manuscript is distributed by the journal and is not mirrored here.
+**Published in** *Informatica* (Slovenia), vol. 50, no. 15 (2026) —
+[doi:10.31449/inf.v50i15.15344](https://doi.org/10.31449/inf.v50i15.15344).
+This repository holds the code; the article is distributed open access by the
+journal and is not mirrored here.
 
 * * *
 
@@ -223,7 +224,7 @@ The dataset is publicly available; it is not redistributed in this repository.
 
 Universidad Nacional del Altiplano de Puno, Peru.
 
-Listed in the order of the accepted article.
+Listed in the order of the published article.
 
 | Author | ORCID |
 |---|---|
@@ -247,11 +248,13 @@ Listed in the order of the accepted article.
              Ib{\'a}{\~n}ez-Quispe, Vladimiro and
              Torres-Cruz, Fred},
   journal = {Informatica},
-  year    = {2026}
+  volume  = {50},
+  number  = {15},
+  year    = {2026},
+  doi     = {10.31449/inf.v50i15.15344}
 }
 ```
 
-The DOI will be added to this entry once the article is released.
 
 * * *
 
